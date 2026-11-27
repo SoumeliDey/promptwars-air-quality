@@ -1,8 +1,11 @@
+import os
 import streamlit as st
 from ai_advisor import generate_air_quality_plan
 from presets import SCENARIO_PRESETS
 
 st.set_page_config(page_title="Urban Air Quality Assistant", layout="centered")
+
+FORM_FIELDS = ("location", "conditions", "household", "routine", "focus")
 
 
 @st.cache_data(show_spinner=False)
@@ -18,8 +21,10 @@ def get_cached_plan(
     household: str,
     routine: str,
     focus: str,
+    live_mode: bool,
 ) -> str:
-    """Return a cached air quality plan for normalized input values."""
+    """Return a cached air quality plan for normalized inputs and runtime mode."""
+    _ = live_mode
     return generate_air_quality_plan(
         {
             "location": location,
@@ -31,50 +36,70 @@ def get_cached_plan(
     )
 
 
+def _sync_preset_to_state(preset: dict) -> None:
+    """Copy preset values into session state for form widgets."""
+    for field in FORM_FIELDS:
+        st.session_state[f"field_{field}"] = preset.get(field, "")
+
+
 st.title("Urban Air Quality Assistant")
 st.caption(
     "Practical low-emission routines, indoor air hacks, and impact guidance for winter smog"
+)
+st.caption(
+    "Workflow: 1) Choose a sample scenario, 2) Review or edit household details, "
+    "3) Select 'Generate Air Quality Plan' to view recommendations."
 )
 
 if "generated_plan" not in st.session_state:
     st.session_state["generated_plan"] = ""
 
+if "active_preset" not in st.session_state:
+    first_preset_name = list(SCENARIO_PRESETS.keys())[0]
+    st.session_state["active_preset"] = first_preset_name
+    _sync_preset_to_state(get_preset_data(first_preset_name))
+
 preset_name = st.selectbox(
     "Choose a sample scenario",
     list(SCENARIO_PRESETS.keys()),
-    help="Select a preset scenario to prefill the form fields below.",
+    key="preset_selector",
+    help="Select a preset scenario to populate the form fields below.",
 )
 preset = get_preset_data(preset_name)
+
+if preset_name != st.session_state["active_preset"]:
+    st.session_state["active_preset"] = preset_name
+    _sync_preset_to_state(preset)
 
 with st.form("air_quality_plan_form"):
     st.subheader("Scenario & Household Details")
     location = st.text_input(
         "Location / Neighborhood",
-        value=preset["location"],
+        key="field_location",
         max_chars=150,
         help="Enter the city, district, or neighborhood experiencing smog or air quality shifts.",
     )
     conditions = st.text_input(
         "Smog / Air Quality Conditions",
-        value=preset["conditions"],
+        key="field_conditions",
         max_chars=250,
         help="Describe AQI level, PM2.5, smoke, dust, or weather conditions.",
     )
     household = st.text_input(
         "Household & Vulnerability Profile",
-        value=preset["household"],
+        key="field_household",
         max_chars=200,
         help="Mention household members, children, older adults, or respiratory sensitivities.",
     )
     routine = st.text_area(
         "Daily Routine",
-        value=preset["routine"],
+        key="field_routine",
         max_chars=300,
         help="List regular travel times, errands, outdoor walks, or cooking habits.",
     )
     focus = st.text_input(
         "Specific Question or Constraint",
-        value=preset["focus"],
+        key="field_focus",
         max_chars=250,
         help="Specify budget limits, electricity concerns, or priority actions.",
     )
@@ -84,10 +109,21 @@ with st.form("air_quality_plan_form"):
         help="Generate tailored low-emission routines, indoor air hacks, and impact notes.",
     )
 
+if st.button(
+    "Reset to Selected Scenario",
+    help="Restore the form fields to the currently chosen preset and clear the displayed plan.",
+):
+    _sync_preset_to_state(preset)
+    st.session_state["generated_plan"] = ""
+    st.rerun()
+
 if submitted:
     if not location.strip() or not routine.strip():
         st.warning("Please provide both a location and a daily routine before generating a plan.")
     else:
+        live_mode = os.getenv("USE_LIVE_GEMINI") == "1" and bool(
+            (os.getenv("GEMINI_API_KEY") or "").strip()
+        )
         with st.spinner("Tailoring recommendations and impact estimates..."):
             try:
                 st.session_state["generated_plan"] = get_cached_plan(
@@ -96,6 +132,7 @@ if submitted:
                     household.strip(),
                     routine.strip(),
                     focus.strip(),
+                    live_mode,
                 )
             except Exception:
                 st.error(
