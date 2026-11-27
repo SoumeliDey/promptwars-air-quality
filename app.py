@@ -7,6 +7,7 @@ st.set_page_config(page_title="Urban Air Quality Assistant", layout="centered")
 
 @st.cache_data(show_spinner=False)
 def get_preset_data(name: str) -> dict:
+    """Return cached preset configuration for the selected scenario."""
     return SCENARIO_PRESETS[name]
 
 
@@ -18,6 +19,7 @@ def get_cached_plan(
     routine: str,
     focus: str,
 ) -> str:
+    """Return a cached air quality plan for normalized input values."""
     return generate_air_quality_plan(
         {
             "location": location,
@@ -30,7 +32,9 @@ def get_cached_plan(
 
 
 st.title("Urban Air Quality Assistant")
-st.caption("Practical low-emission routines, indoor air hacks, and impact guidance for winter smog")
+st.caption(
+    "Practical low-emission routines, indoor air hacks, and impact guidance for winter smog"
+)
 
 if "generated_plan" not in st.session_state:
     st.session_state["generated_plan"] = ""
@@ -38,22 +42,51 @@ if "generated_plan" not in st.session_state:
 preset_name = st.selectbox(
     "Choose a sample scenario",
     list(SCENARIO_PRESETS.keys()),
-    help="Select a preset scenario to prefill the fields below.",
+    help="Select a preset scenario to prefill the form fields below.",
 )
 preset = get_preset_data(preset_name)
 
 with st.form("air_quality_plan_form"):
     st.subheader("Scenario & Household Details")
-    location = st.text_input("Location / Neighborhood", value=preset["location"])
-    conditions = st.text_input("Smog / Air Quality Conditions", value=preset["conditions"])
-    household = st.text_input("Household & Vulnerability Profile", value=preset["household"])
-    routine = st.text_area("Daily Routine", value=preset["routine"])
-    focus = st.text_input("Specific Question or Constraint", value=preset["focus"])
-    submitted = st.form_submit_button("Generate Air Quality Plan", type="primary")
+    location = st.text_input(
+        "Location / Neighborhood",
+        value=preset["location"],
+        max_chars=150,
+        help="Enter the city, district, or neighborhood experiencing smog or air quality shifts.",
+    )
+    conditions = st.text_input(
+        "Smog / Air Quality Conditions",
+        value=preset["conditions"],
+        max_chars=250,
+        help="Describe AQI level, PM2.5, smoke, dust, or weather conditions.",
+    )
+    household = st.text_input(
+        "Household & Vulnerability Profile",
+        value=preset["household"],
+        max_chars=200,
+        help="Mention household members, children, older adults, or respiratory sensitivities.",
+    )
+    routine = st.text_area(
+        "Daily Routine",
+        value=preset["routine"],
+        max_chars=300,
+        help="List regular travel times, errands, outdoor walks, or cooking habits.",
+    )
+    focus = st.text_input(
+        "Specific Question or Constraint",
+        value=preset["focus"],
+        max_chars=250,
+        help="Specify budget limits, electricity concerns, or priority actions.",
+    )
+    submitted = st.form_submit_button(
+        "Generate Air Quality Plan",
+        type="primary",
+        help="Generate tailored low-emission routines, indoor air hacks, and impact notes.",
+    )
 
 if submitted:
     if not location.strip() or not routine.strip():
-        st.warning("Please enter at least a location and daily routine.")
+        st.warning("Please provide both a location and a daily routine before generating a plan.")
     else:
         with st.spinner("Tailoring recommendations and impact estimates..."):
             try:
@@ -64,9 +97,12 @@ if submitted:
                     routine.strip(),
                     focus.strip(),
                 )
-            except Exception as exc:
-                st.error(f"Error generating plan: {exc}")
+            except Exception:
+                st.error(
+                    "Unable to generate a plan right now. Please check your inputs and try again."
+                )
 
 if st.session_state["generated_plan"]:
     st.subheader("Recommended Plan")
+    st.success("Actionable air quality plan ready below.")
     st.markdown(st.session_state["generated_plan"])
