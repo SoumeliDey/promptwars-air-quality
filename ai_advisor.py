@@ -5,6 +5,7 @@ MAX_FIELD_CHARS = 300
 
 
 def _clean_field(profile: dict[str, Any], key: str, default: str) -> str:
+    """Normalize whitespace, apply a fallback default, and cap field length."""
     raw = profile.get(key)
     if not isinstance(raw, str):
         return default
@@ -12,6 +13,17 @@ def _clean_field(profile: dict[str, Any], key: str, default: str) -> str:
     if not cleaned:
         return default
     return cleaned[:MAX_FIELD_CHARS]
+
+
+def _format_prompt(profile: dict[str, Any]) -> str:
+    """Format sanitized scenario details into a structured model prompt."""
+    return (
+        f"Location: {_clean_field(profile, 'location', 'your area')}\n"
+        f"Conditions: {_clean_field(profile, 'conditions', 'poor urban air quality')}\n"
+        f"Household: {_clean_field(profile, 'household', 'your household')}\n"
+        f"Routine: {_clean_field(profile, 'routine', 'daily routines')}\n"
+        f"Focus: {_clean_field(profile, 'focus', 'practical low-emission protection')}"
+    )
 
 
 def _build_plan(profile: dict[str, Any], mode_label: str) -> str:
@@ -67,16 +79,9 @@ def generate_air_quality_plan(profile: dict[str, Any]) -> str:
                 "Provide practical recommendations under 1. Low-Emission Daily Routines, "
                 "2. Indoor Air Quality Hacks, and 3. Sustainable Alternatives, each with a 'Direct Impact:' line."
             )
-            prompt = (
-                f"Location: {_clean_field(safe_profile, 'location', 'your area')}\n"
-                f"Conditions: {_clean_field(safe_profile, 'conditions', 'poor urban air quality')}\n"
-                f"Household: {_clean_field(safe_profile, 'household', 'your household')}\n"
-                f"Routine: {_clean_field(safe_profile, 'routine', 'daily routines')}\n"
-                f"Focus: {_clean_field(safe_profile, 'focus', 'practical low-emission protection')}"
-            )
             response = client.models.generate_content(
                 model="gemini-2.5-flash",
-                contents=prompt,
+                contents=_format_prompt(safe_profile),
                 config=types.GenerateContentConfig(
                     system_instruction=system_prompt,
                     temperature=0.3,
