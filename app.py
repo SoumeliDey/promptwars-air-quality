@@ -69,8 +69,9 @@ st.caption(
     "Practical low-emission routines, indoor air hacks, and impact guidance for winter smog"
 )
 st.caption(
-    "Workflow: 1) Choose a sample scenario, 2) Review or edit household details, "
-    "3) Select 'Generate Air Quality Plan' to view recommendations."
+    "Workflow: 1) Choose a sample scenario, 2) Review or edit household details "
+    "(Location / Neighborhood and Daily Routine are required), "
+    "3) Select 'Generate Air Quality Plan' to read recommendations."
 )
 
 if "generated_plan" not in st.session_state:
@@ -92,34 +93,34 @@ st.selectbox(
 with st.form("air_quality_plan_form"):
     st.subheader("Scenario & Household Details")
     location = st.text_input(
-        "Location / Neighborhood",
+        "Location / Neighborhood (Required)",
         key="field_location",
         max_chars=150,
-        help="Enter the city, district, or neighborhood experiencing smog or air quality shifts.",
+        help="Required. Enter the city, district, or neighborhood experiencing smog or air quality shifts.",
     )
     conditions = st.text_input(
         "Smog / Air Quality Conditions",
         key="field_conditions",
         max_chars=250,
-        help="Describe AQI level, PM2.5, smoke, dust, or weather conditions.",
+        help="Optional. Describe AQI level, PM2.5, smoke, dust, or weather conditions.",
     )
     household = st.text_input(
         "Household & Vulnerability Profile",
         key="field_household",
         max_chars=200,
-        help="Mention household members, children, older adults, or respiratory sensitivities.",
+        help="Optional. Mention household members, children, older adults, or respiratory sensitivities.",
     )
     routine = st.text_area(
-        "Daily Routine",
+        "Daily Routine (Required)",
         key="field_routine",
         max_chars=300,
-        help="List regular travel times, errands, outdoor walks, or cooking habits.",
+        help="Required. List regular travel times, errands, outdoor walks, or cooking habits.",
     )
     focus = st.text_input(
         "Specific Question or Constraint",
         key="field_focus",
         max_chars=250,
-        help="Specify budget limits, electricity concerns, or priority actions.",
+        help="Optional. Specify budget limits, electricity concerns, or priority actions.",
     )
     submitted = st.form_submit_button(
         "Generate Air Quality Plan",
@@ -135,8 +136,18 @@ st.button(
 )
 
 if submitted:
-    if not location.strip() or not routine.strip():
-        st.warning("Please provide both a location and a daily routine before generating a plan.")
+    missing_fields = []
+    if not location.strip():
+        missing_fields.append("Location / Neighborhood")
+    if not routine.strip():
+        missing_fields.append("Daily Routine")
+
+    if missing_fields:
+        st.warning(
+            "Please complete the required field(s) before generating a plan: "
+            + ", ".join(missing_fields)
+            + "."
+        )
     else:
         with st.spinner("Tailoring recommendations and impact estimates..."):
             try:
@@ -155,5 +166,5 @@ if submitted:
 
 if st.session_state["generated_plan"]:
     st.subheader("Recommended Plan")
-    st.success("Actionable air quality plan ready below.")
+    st.success("Actionable air quality plan ready below. Scroll down to read all sections.")
     st.markdown(st.session_state["generated_plan"])
