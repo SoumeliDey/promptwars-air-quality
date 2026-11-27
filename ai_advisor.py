@@ -1,15 +1,30 @@
 import os
+from typing import Any
+
+MAX_FIELD_CHARS = 300
 
 
-def _build_plan(profile: dict, mode_label: str) -> str:
-    location = (profile.get("location") or "your area").strip()
-    conditions = (profile.get("conditions") or "poor urban air quality").strip()
-    household = (profile.get("household") or "your household").strip()
-    routine = (profile.get("routine") or "daily routines").strip()
-    focus = (profile.get("focus") or "practical low-emission protection").strip()
+def _clean_field(profile: dict[str, Any], key: str, default: str) -> str:
+    raw = profile.get(key)
+    if not isinstance(raw, str):
+        return default
+    cleaned = " ".join(raw.strip().split())
+    if not cleaned:
+        return default
+    return cleaned[:MAX_FIELD_CHARS]
+
+
+def _build_plan(profile: dict[str, Any], mode_label: str) -> str:
+    """Build a structured air quality and low-emission action plan."""
+    location = _clean_field(profile, "location", "your area")
+    conditions = _clean_field(profile, "conditions", "poor urban air quality")
+    household = _clean_field(profile, "household", "your household")
+    routine = _clean_field(profile, "routine", "daily routines")
+    focus = _clean_field(profile, "focus", "practical low-emission protection")
+    safe_mode = _clean_field({"mode": mode_label}, "mode", "Fast resilient mode active")
 
     return f"""### Actionable Air Quality Plan — {location}
-*{mode_label}*
+*{safe_mode}*
 
 **Conditions:** {conditions}  
 **Household:** {household}  
@@ -35,24 +50,29 @@ def _build_plan(profile: dict, mode_label: str) -> str:
 """
 
 
-def generate_air_quality_plan(profile: dict) -> str:
-    if os.getenv("USE_LIVE_GEMINI") == "1" and os.getenv("GEMINI_API_KEY"):
+def generate_air_quality_plan(profile: dict[str, Any]) -> str:
+    """Generate an air quality plan using Gemini when enabled, with a safe fallback."""
+    safe_profile = profile if isinstance(profile, dict) else {}
+    use_live = os.getenv("USE_LIVE_GEMINI") == "1"
+    api_key = (os.getenv("GEMINI_API_KEY") or "").strip()
+
+    if use_live and api_key:
         try:
             from google import genai
             from google.genai import types
 
-            client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
+            client = genai.Client(api_key=api_key)
             system_prompt = (
                 "You are an Urban Air Quality & Winter Smog Assistant. "
                 "Provide practical recommendations under 1. Low-Emission Daily Routines, "
                 "2. Indoor Air Quality Hacks, and 3. Sustainable Alternatives, each with a 'Direct Impact:' line."
             )
             prompt = (
-                f"Location: {profile.get('location', '')}\n"
-                f"Conditions: {profile.get('conditions', '')}\n"
-                f"Household: {profile.get('household', '')}\n"
-                f"Routine: {profile.get('routine', '')}\n"
-                f"Focus: {profile.get('focus', '')}"
+                f"Location: {_clean_field(safe_profile, 'location', 'your area')}\n"
+                f"Conditions: {_clean_field(safe_profile, 'conditions', 'poor urban air quality')}\n"
+                f"Household: {_clean_field(safe_profile, 'household', 'your household')}\n"
+                f"Routine: {_clean_field(safe_profile, 'routine', 'daily routines')}\n"
+                f"Focus: {_clean_field(safe_profile, 'focus', 'practical low-emission protection')}"
             )
             response = client.models.generate_content(
                 model="gemini-2.5-flash",
@@ -62,12 +82,13 @@ def generate_air_quality_plan(profile: dict) -> str:
                     temperature=0.3,
                 ),
             )
-            if response.text and response.text.strip():
-                return response.text.strip()
+            text = getattr(response, "text", None)
+            if isinstance(text, str) and text.strip():
+                return text.strip()
         except Exception:
             pass
 
     return _build_plan(
-        profile,
+        safe_profile,
         "Fast resilient mode active (bypasses Gemini 503 high-demand errors; set USE_LIVE_GEMINI=1 to try live API).",
     )
