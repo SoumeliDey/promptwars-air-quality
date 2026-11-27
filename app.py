@@ -42,6 +42,28 @@ def _sync_preset_to_state(preset: dict) -> None:
         st.session_state[f"field_{field}"] = preset.get(field, "")
 
 
+def _on_preset_change() -> None:
+    """Synchronize form inputs when the user picks a different scenario."""
+    selected_name = st.session_state.get("preset_selector")
+    if selected_name in SCENARIO_PRESETS:
+        st.session_state["active_preset"] = selected_name
+        _sync_preset_to_state(get_preset_data(selected_name))
+
+
+def _on_reset_click() -> None:
+    """Restore active scenario defaults and clear any previously generated plan."""
+    active_name = st.session_state.get("active_preset") or list(SCENARIO_PRESETS.keys())[0]
+    _sync_preset_to_state(get_preset_data(active_name))
+    st.session_state["generated_plan"] = ""
+
+
+def _is_live_mode_enabled() -> bool:
+    """Check whether live Gemini mode is enabled via environment variables."""
+    return os.getenv("USE_LIVE_GEMINI") == "1" and bool(
+        (os.getenv("GEMINI_API_KEY") or "").strip()
+    )
+
+
 st.title("Urban Air Quality Assistant")
 st.caption(
     "Practical low-emission routines, indoor air hacks, and impact guidance for winter smog"
@@ -59,17 +81,13 @@ if "active_preset" not in st.session_state:
     st.session_state["active_preset"] = first_preset_name
     _sync_preset_to_state(get_preset_data(first_preset_name))
 
-preset_name = st.selectbox(
+st.selectbox(
     "Choose a sample scenario",
     list(SCENARIO_PRESETS.keys()),
     key="preset_selector",
+    on_change=_on_preset_change,
     help="Select a preset scenario to populate the form fields below.",
 )
-preset = get_preset_data(preset_name)
-
-if preset_name != st.session_state["active_preset"]:
-    st.session_state["active_preset"] = preset_name
-    _sync_preset_to_state(preset)
 
 with st.form("air_quality_plan_form"):
     st.subheader("Scenario & Household Details")
@@ -109,21 +127,17 @@ with st.form("air_quality_plan_form"):
         help="Generate tailored low-emission routines, indoor air hacks, and impact notes.",
     )
 
-if st.button(
+st.button(
     "Reset to Selected Scenario",
+    key="reset_scenario_button",
+    on_click=_on_reset_click,
     help="Restore the form fields to the currently chosen preset and clear the displayed plan.",
-):
-    _sync_preset_to_state(preset)
-    st.session_state["generated_plan"] = ""
-    st.rerun()
+)
 
 if submitted:
     if not location.strip() or not routine.strip():
         st.warning("Please provide both a location and a daily routine before generating a plan.")
     else:
-        live_mode = os.getenv("USE_LIVE_GEMINI") == "1" and bool(
-            (os.getenv("GEMINI_API_KEY") or "").strip()
-        )
         with st.spinner("Tailoring recommendations and impact estimates..."):
             try:
                 st.session_state["generated_plan"] = get_cached_plan(
@@ -132,7 +146,7 @@ if submitted:
                     household.strip(),
                     routine.strip(),
                     focus.strip(),
-                    live_mode,
+                    _is_live_mode_enabled(),
                 )
             except Exception:
                 st.error(
