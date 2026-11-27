@@ -1,24 +1,20 @@
-# Urban Air Quality & Winter Smog Assistant
+# Urban Air Quality Assistant
 
-An interactive Streamlit web application built with **Generative AI** for **Virtual: PromptWars** to help families and urban communities make practical, low-emission choices during poor air quality and winter smog events.
+A Streamlit web application for **Challenge 6** of **PromptWars**, helping households navigate poor urban air quality, winter smog, and construction dust with practical low-emission routines, indoor air quality hacks, sustainable alternatives, and **Direct Impact** guidance.
 
-## What It Does
-- **Scenario & Household Inputs:** Supports presets (such as urban morning smog or traffic and construction dust) as well as custom scenarios tailored to location, conditions, household makeup, daily routine, and focus areas.
-- **Structured Action Plans:** Generates practical recommendations across:
-  1. **Low-Emission Daily Routines**
-  2. **Indoor Air Quality Hacks**
-  3. **Sustainable Alternatives**
-- **Direct Impact Notes:** Pairs recommendations with clear explanations of how they reduce personal exposure or lower emissions and indoor PM2.5.
-- **Resilient Generation:** Uses the Gemini API when enabled and includes a fast fallback plan so users still receive a structured guide during temporary API demand spikes (`503`).
+## Live Demo
+- **Deployed App:** https://nupzumq5ba8zazepb4l2vk.streamlit.app/
+- **Repository:** https://github.com/SoumeliDey/promptwars-air-quality
 
-## Project Structure
-- `app.py` — Streamlit user interface and workflow
-- `ai_advisor.py` — Prompting, Gemini client logic, and fallback plan generator
-- `presets.py` — Preset urban air quality scenarios
-- `requirements.txt` — Python dependencies (`streamlit`, `google-genai`)
-- `.gitignore` — Excludes local virtual environments, cache files, and secret files
+## Key Features
+- **Scenario Presets & Custom Inputs:** Switch between presets or customize location, air quality conditions, household profile, daily routine, and specific constraints.
+- **Structured Recommendations:** Organizes guidance under **Low-Emission Daily Routines**, **Indoor Air Quality Hacks**, and **Sustainable Alternatives**, each paired with a **Direct Impact** explanation.
+- **Resilient AI + Fallback Mode:** Uses the Google Gen AI SDK (`google-genai`) when live mode and an API key are configured, falling back cleanly to a structured local plan if live requests encounter demand spikes or errors.
+- **Caching & State Management:** Uses `@st.cache_data` and Streamlit session state callbacks for responsive scenario switching, form resets, and input validation.
 
 ## Run Locally
-1. Install dependencies:
+1. Clone the repository and install dependencies (`streamlit`, `google-genai`, and test tools).
+2. Optionally set `USE_LIVE_GEMINI=1` and `GEMINI_API_KEY` in your environment for live Gemini generation.
+3. Start the app:
    ```bash
-   pip install -r requirements.txt
+   streamlit run app.py
