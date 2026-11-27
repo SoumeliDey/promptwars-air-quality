@@ -18,3 +18,11 @@ A Streamlit web application for **Challenge 6** of **PromptWars**, helping house
 3. Start the app:
    ```bash
    streamlit run app.py
+
+## Project Structure
+
+- `app.py` — Streamlit UI entry point handling scenario preset selection, session state callbacks, input validation, caching (`@st.cache_data`), and plan rendering.
+- `ai_advisor.py` — Sanitizes profile inputs, formats model prompts, calls `google-genai` when live mode and an API key are configured, and falls back cleanly to a structured local plan on errors or demand spikes.
+- `presets.py` — Defines built-in sample air quality and urban smog scenarios (`SCENARIO_PRESETS`).
+- `tests/` — Automated unit and edge-case test suite covering input handling and plan generation.
+- `README.md` — Project overview, live links, key features, and local setup instructions.
